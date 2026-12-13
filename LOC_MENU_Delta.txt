@@ -1,0 +1,659 @@
+-- LOC MENU | ROBLOX CLIENT (DELTA)
+-- Quét toàn bộ quái • Bấm tìm kiếm hiện tất cả tên quái • Bay tới & dừng lại (điều chỉnh tốc độ)
+-- Hình tròn cầu vồng kéo độc lập • Thu gọn / Mở lại • Đóng/Xóa menu
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local LocalPlayer = Players.LocalPlayer
+
+local function GetGuiParent()
+	local ok, core = pcall(function()
+		return game:GetService("CoreGui")
+	end)
+	if ok and core then
+		local testOk = pcall(function()
+			local f = Instance.new("Folder")
+			f.Parent = core
+			f:Destroy()
+		end)
+		if testOk then
+			return core
+		end
+	end
+	return LocalPlayer:WaitForChild("PlayerGui")
+end
+
+local GuiParent = GetGuiParent()
+
+if GuiParent:FindFirstChild("LOC_MENU") then
+	GuiParent.LOC_MENU:Destroy()
+end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "LOC_MENU"
+gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = GuiParent
+
+-- Hàm kéo thả mượt mà cho PC & Mobile/Delta, giữ vị trí độc lập
+local function MakeDraggable(guiObject, shouldBlockDrag)
+	local dragging = false
+	local dragInput, dragStart, startPos
+
+	guiObject.InputBegan:Connect(function(input)
+		if shouldBlockDrag and shouldBlockDrag() then return end
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = guiObject.Position
+
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+
+	guiObject.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			dragInput = input
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if input == dragInput and dragging then
+			local delta = input.Position - dragStart
+			guiObject.Position = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
+			)
+		end
+	end)
+end
+
+-- ==========================================
+-- 1. NÚT HÌNH TRÒN CẦU VỒNG (ĐỘC LẬP VỊ TRÍ)
+-- ==========================================
+local toggleCircle = Instance.new("TextButton")
+toggleCircle.Name = "RainbowToggleCircle"
+toggleCircle.Size = UDim2.fromOffset(52, 52)
+toggleCircle.Position = UDim2.new(0.06, 0, 0.25, 0)
+toggleCircle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+toggleCircle.Text = "LOC"
+toggleCircle.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleCircle.TextSize = 13
+toggleCircle.Font = Enum.Font.GothamBold
+toggleCircle.AutoButtonColor = false
+toggleCircle.Visible = false
+toggleCircle.Parent = gui
+
+Instance.new("UICorner", toggleCircle).CornerRadius = UDim.new(1, 0)
+
+local circleBorder = Instance.new("UIStroke")
+circleBorder.Thickness = 3
+circleBorder.Color = Color3.fromRGB(255, 255, 255)
+circleBorder.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+circleBorder.Parent = toggleCircle
+
+local circleTextStroke = Instance.new("UIStroke")
+circleTextStroke.Thickness = 1.5
+circleTextStroke.Color = Color3.fromRGB(0, 0, 0)
+circleTextStroke.Parent = toggleCircle
+
+local rainbowGrad = Instance.new("UIGradient")
+rainbowGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 0, 0)),
+	ColorSequenceKeypoint.new(0.17, Color3.fromRGB(255, 165, 0)),
+	ColorSequenceKeypoint.new(0.33, Color3.fromRGB(255, 255, 0)),
+	ColorSequenceKeypoint.new(0.50, Color3.fromRGB(0, 255, 0)),
+	ColorSequenceKeypoint.new(0.67, Color3.fromRGB(0, 127, 255)),
+	ColorSequenceKeypoint.new(0.83, Color3.fromRGB(139, 0, 255)),
+	ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255, 0, 0))
+})
+rainbowGrad.Parent = toggleCircle
+
+local rainbowConn = RunService.RenderStepped:Connect(function(dt)
+	if toggleCircle and toggleCircle.Parent then
+		rainbowGrad.Rotation = (rainbowGrad.Rotation + 120 * dt) % 360
+	end
+end)
+
+MakeDraggable(toggleCircle)
+
+-- ==========================================
+-- 2. KHUNG MENU CHÍNH (ĐỘC LẬP VỊ TRÍ)
+-- ==========================================
+local main = Instance.new("Frame")
+main.Name = "MainFrame"
+main.Size = UDim2.fromOffset(320, 340)
+main.Position = UDim2.new(0.5, -160, 0.5, -170)
+main.BackgroundColor3 = Color3.fromRGB(15, 18, 25)
+main.BorderSizePixel = 0
+main.Active = true
+main.Parent = gui
+
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
+
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(0, 200, 120)
+stroke.Thickness = 1.5
+stroke.Parent = main
+
+local top = Instance.new("Frame")
+top.Name = "TopBar"
+top.Size = UDim2.new(1, 0, 0, 38)
+top.BackgroundColor3 = Color3.fromRGB(20, 35, 35)
+top.BorderSizePixel = 0
+top.Parent = main
+
+Instance.new("UICorner", top).CornerRadius = UDim.new(0, 12)
+
+local topFix = Instance.new("Frame")
+topFix.Size = UDim2.new(1, 0, 0, 10)
+topFix.Position = UDim2.new(0, 0, 1, -10)
+topFix.BackgroundColor3 = Color3.fromRGB(20, 35, 35)
+topFix.BorderSizePixel = 0
+topFix.Parent = top
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -116, 1, 0)
+title.Position = UDim2.fromOffset(12, 0)
+title.BackgroundTransparency = 1
+title.Text = "LOC MENU"
+title.TextColor3 = Color3.fromRGB(0, 255, 150)
+title.TextSize = 16
+title.Font = Enum.Font.GothamBold
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = top
+
+local function makeButton(text, pos, size, parent, bgColor)
+	local b = Instance.new("TextButton")
+	b.Size = size
+	b.Position = pos
+	b.BackgroundColor3 = bgColor or Color3.fromRGB(30, 45, 48)
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.Text = text
+	b.TextSize = 12
+	b.Font = Enum.Font.GothamBold
+	b.AutoButtonColor = true
+	b.Parent = parent
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
+	return b
+end
+
+local stopBtn = makeButton("DỪNG", UDim2.new(1, -114, 0, 5), UDim2.fromOffset(44, 27), top, Color3.fromRGB(185, 115, 25))
+local minimize = makeButton("-", UDim2.new(1, -65, 0, 5), UDim2.fromOffset(26, 27), top)
+local close = makeButton("X", UDim2.new(1, -33, 0, 5), UDim2.fromOffset(26, 27), top, Color3.fromRGB(190, 45, 55))
+
+-- Kéo menu từ thanh top hoặc vùng nền trống của main
+MakeDraggable(main)
+
+local content = Instance.new("Frame")
+content.Size = UDim2.new(1, -20, 1, -46)
+content.Position = UDim2.fromOffset(10, 42)
+content.BackgroundTransparency = 1
+content.Parent = main
+
+-- ==========================================
+-- 3. ĐIỀU CHỈNH TỐC ĐỘ BAY
+-- ==========================================
+local flySpeed = 65
+local minSpeed, maxSpeed = 15, 260
+local draggingSlider = false
+
+local speedCard = Instance.new("Frame")
+speedCard.Size = UDim2.new(1, 0, 0, 44)
+speedCard.BackgroundColor3 = Color3.fromRGB(22, 28, 38)
+speedCard.BorderSizePixel = 0
+speedCard.Parent = content
+Instance.new("UICorner", speedCard).CornerRadius = UDim.new(0, 8)
+
+local speedLabel = Instance.new("TextLabel")
+speedLabel.Size = UDim2.new(1, -16, 0, 18)
+speedLabel.Position = UDim2.fromOffset(8, 2)
+speedLabel.BackgroundTransparency = 1
+speedLabel.Text = "Tốc độ bay: " .. tostring(flySpeed) .. " studs/s"
+speedLabel.TextColor3 = Color3.fromRGB(0, 255, 150)
+speedLabel.TextSize = 12
+speedLabel.Font = Enum.Font.GothamBold
+speedLabel.TextXAlignment = Enum.TextXAlignment.Left
+speedLabel.Parent = speedCard
+
+local track = Instance.new("Frame")
+track.Size = UDim2.new(1, -16, 0, 8)
+track.Position = UDim2.fromOffset(8, 26)
+track.BackgroundColor3 = Color3.fromRGB(40, 52, 66)
+track.BorderSizePixel = 0
+track.Parent = speedCard
+Instance.new("UICorner", track).CornerRadius = UDim.new(1, 0)
+
+local initRatio = (flySpeed - minSpeed) / (maxSpeed - minSpeed)
+
+local fill = Instance.new("Frame")
+fill.Size = UDim2.new(initRatio, 0, 1, 0)
+fill.BackgroundColor3 = Color3.fromRGB(0, 200, 120)
+fill.BorderSizePixel = 0
+fill.Parent = track
+Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
+
+local knob = Instance.new("Frame")
+knob.Size = UDim2.fromOffset(14, 14)
+knob.Position = UDim2.new(initRatio, -7, 0.5, -7)
+knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+knob.BorderSizePixel = 0
+knob.Parent = track
+Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
+
+local function SetSpeedByX(posX)
+	local absX = track.AbsolutePosition.X
+	local absW = track.AbsoluteSize.X
+	if absW <= 0 then return end
+	local ratio = math.clamp((posX - absX) / absW, 0, 1)
+	flySpeed = math.floor(minSpeed + (maxSpeed - minSpeed) * ratio)
+	fill.Size = UDim2.new(ratio, 0, 1, 0)
+	knob.Position = UDim2.new(ratio, -7, 0.5, -7)
+	speedLabel.Text = "Tốc độ bay: " .. tostring(flySpeed) .. " studs/s"
+end
+
+track.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		draggingSlider = true
+		SetSpeedByX(input.Position.X)
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if draggingSlider and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+		SetSpeedByX(input.Position.X)
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		draggingSlider = false
+	end
+end)
+
+-- ==========================================
+-- 4. THANH TÌM KIẾM & QUÉT QUÁI
+-- ==========================================
+local searchRow = Instance.new("Frame")
+searchRow.Size = UDim2.new(1, 0, 0, 34)
+searchRow.Position = UDim2.fromOffset(0, 50)
+searchRow.BackgroundTransparency = 1
+searchRow.Parent = content
+
+local searchBox = Instance.new("TextBox")
+searchBox.Name = "MonsterSearchBox"
+searchBox.Size = UDim2.new(1, -68, 1, 0)
+searchBox.BackgroundColor3 = Color3.fromRGB(24, 32, 42)
+searchBox.PlaceholderText = "Bấm để hiện & tìm tên quái..."
+searchBox.PlaceholderColor3 = Color3.fromRGB(130, 155, 150)
+searchBox.Text = ""
+searchBox.ClearTextOnFocus = false
+searchBox.TextColor3 = Color3.new(1, 1, 1)
+searchBox.TextSize = 12
+searchBox.Font = Enum.Font.GothamSemibold
+searchBox.Parent = searchRow
+Instance.new("UICorner", searchBox).CornerRadius = UDim.new(0, 7)
+
+local searchStroke = Instance.new("UIStroke")
+searchStroke.Color = Color3.fromRGB(0, 175, 105)
+searchStroke.Thickness = 1
+searchStroke.Parent = searchBox
+
+local scanBtn = makeButton("QUÉT", UDim2.new(1, -62, 0, 0), UDim2.fromOffset(62, 34), searchRow, Color3.fromRGB(0, 150, 95))
+
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1, 0, 0, 18)
+status.Position = UDim2.fromOffset(0, 86)
+status.BackgroundTransparency = 1
+status.Text = "Status: Sẵn sàng"
+status.TextColor3 = Color3.fromRGB(0, 255, 150)
+status.TextSize = 11
+status.Font = Enum.Font.GothamMedium
+status.TextXAlignment = Enum.TextXAlignment.Left
+status.Parent = content
+
+-- ==========================================
+-- 5. DANH SÁCH TÊN QUÁI
+-- ==========================================
+local listFrame = Instance.new("ScrollingFrame")
+listFrame.Name = "MonsterList"
+listFrame.Size = UDim2.new(1, 0, 1, -108)
+listFrame.Position = UDim2.fromOffset(0, 106)
+listFrame.BackgroundColor3 = Color3.fromRGB(19, 24, 33)
+listFrame.BorderSizePixel = 0
+listFrame.ScrollBarThickness = 4
+listFrame.ScrollBarImageColor3 = Color3.fromRGB(0, 200, 120)
+listFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+listFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
+listFrame.Visible = false
+listFrame.Parent = content
+Instance.new("UICorner", listFrame).CornerRadius = UDim.new(0, 8)
+
+local listLayout = Instance.new("UIListLayout")
+listLayout.Padding = UDim.new(0, 5)
+listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+listLayout.Parent = listFrame
+
+local listPad = Instance.new("UIPadding")
+listPad.PaddingTop = UDim.new(0, 6)
+listPad.PaddingBottom = UDim.new(0, 6)
+listPad.PaddingLeft = UDim.new(0, 6)
+listPad.PaddingRight = UDim.new(0, 6)
+listPad.Parent = listFrame
+
+-- ==========================================
+-- 6. QUÉT TOÀN BỘ QUÁI TRONG GAME
+-- ==========================================
+local monsters = {}
+
+local function IsPlayerModel(model)
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr.Character == model then
+			return true
+		end
+	end
+	return false
+end
+
+local function GetMonsterPart(model)
+	return model.PrimaryPart
+		or model:FindFirstChild("HumanoidRootPart")
+		or model:FindFirstChild("Torso")
+		or model:FindFirstChild("UpperTorso")
+		or model:FindFirstChild("Head")
+		or model:FindFirstChildWhichIsA("BasePart")
+end
+
+local function ScanMonsters()
+	table.clear(monsters)
+	local seen = {}
+
+	local containers = {
+		workspace:FindFirstChild("Enemies"),
+		workspace:FindFirstChild("Monsters"),
+		workspace:FindFirstChild("Mobs"),
+		workspace:FindFirstChild("NPCs"),
+		workspace
+	}
+
+	for _, folder in ipairs(containers) do
+		if folder then
+			for _, obj in ipairs(folder:GetDescendants()) do
+				if obj:IsA("Humanoid") and obj.Parent and obj.Parent:IsA("Model") then
+					local model = obj.Parent
+					if not seen[model] and not IsPlayerModel(model) and obj.Health > 0 then
+						local part = GetMonsterPart(model)
+						if part and part:IsA("BasePart") then
+							seen[model] = true
+							table.insert(monsters, {
+								Model = model,
+								Part = part,
+								Humanoid = obj,
+								Name = model.Name
+							})
+						end
+					end
+				end
+			end
+		end
+	end
+
+	table.sort(monsters, function(a, b)
+		return string.lower(a.Name) < string.lower(b.Name)
+	end)
+
+	return #monsters
+end
+
+-- ==========================================
+-- 7. BAY ĐẾN QUÁI & DỪNG LẠI Ở CHỖ ĐÓ
+-- ==========================================
+local flyConn = nil
+local bvObj = nil
+local bgObj = nil
+
+local function StopFly(resetStand)
+	if flyConn then
+		flyConn:Disconnect()
+		flyConn = nil
+	end
+	if bvObj then
+		bvObj:Destroy()
+		bvObj = nil
+	end
+	if bgObj then
+		bgObj:Destroy()
+		bgObj = nil
+	end
+
+	local char = LocalPlayer.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+	if hrp then
+		hrp.AssemblyLinearVelocity = Vector3.zero
+		hrp.AssemblyAngularVelocity = Vector3.zero
+	end
+	if hum and resetStand then
+		hum.PlatformStand = false
+	end
+end
+
+local function FlyToMonster(m)
+	StopFly(false)
+
+	local char = LocalPlayer.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+	if not hrp or not hum then
+		status.Text = "Status: Không tìm thấy nhân vật"
+		return
+	end
+	if not m.Part or not m.Part.Parent then
+		status.Text = "Status: Quái đã biến mất"
+		return
+	end
+
+	hum.PlatformStand = true
+
+	local bv = Instance.new("BodyVelocity")
+	bv.MaxForce = Vector3.new(1e6, 1e6, 1e6)
+	bv.Velocity = Vector3.zero
+	bv.Parent = hrp
+	bvObj = bv
+
+	local bg = Instance.new("BodyGyro")
+	bg.MaxTorque = Vector3.new(1e6, 1e6, 1e6)
+	bg.P = 1e4
+	bg.D = 500
+	bg.CFrame = hrp.CFrame
+	bg.Parent = hrp
+	bgObj = bg
+
+	status.Text = "Đang bay tới: " .. m.Name
+
+	flyConn = RunService.Heartbeat:Connect(function()
+		local curChar = LocalPlayer.Character
+		local curHrp = curChar and curChar:FindFirstChild("HumanoidRootPart")
+		local curHum = curChar and curChar:FindFirstChildOfClass("Humanoid")
+
+		if not curHrp or not curHum or curHum.Health <= 0 then
+			StopFly(true)
+			status.Text = "Status: Đã dừng"
+			return
+		end
+
+		if not m.Part or not m.Part.Parent or not m.Model.Parent then
+			StopFly(true)
+			status.Text = "Status: Quái không còn tồn tại"
+			return
+		end
+
+		local goalPos = m.Part.Position + Vector3.new(0, 2, 0)
+		local delta = goalPos - curHrp.Position
+		local dist = delta.Magnitude
+		local stopDist = 5.5
+
+		if dist <= stopDist then
+			bv.Velocity = Vector3.zero
+			curHrp.AssemblyLinearVelocity = Vector3.zero
+			curHrp.AssemblyAngularVelocity = Vector3.zero
+			StopFly(true)
+			status.Text = "Đã tới & dừng tại: " .. m.Name
+			return
+		end
+
+		local speedNow = math.min(flySpeed, math.max(8, dist * 6))
+		bv.Velocity = delta.Unit * speedNow
+		bg.CFrame = CFrame.lookAt(curHrp.Position, Vector3.new(m.Part.Position.X, curHrp.Position.Y, m.Part.Position.Z))
+	end)
+end
+
+-- ==========================================
+-- 8. HIỂN THỊ DANH SÁCH TÊN QUÁI
+-- ==========================================
+local function RenderMonsterList(filterStr)
+	for _, child in ipairs(listFrame:GetChildren()) do
+		if child:IsA("TextButton") or child:IsA("TextLabel") then
+			child:Destroy()
+		end
+	end
+
+	local q = string.lower(filterStr or "")
+	local shown = 0
+
+	for i, m in ipairs(monsters) do
+		if q == "" or string.find(string.lower(m.Name), q, 1, true) then
+			shown += 1
+
+			local row = Instance.new("TextButton")
+			row.Name = "Monster_" .. tostring(i)
+			row.Size = UDim2.new(1, 0, 0, 30)
+			row.BackgroundColor3 = Color3.fromRGB(28, 36, 48)
+			row.Text = ""
+			row.AutoButtonColor = false
+			row.Parent = listFrame
+			Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
+
+			local nameText = Instance.new("TextLabel")
+			nameText.Size = UDim2.new(1, -78, 1, 0)
+			nameText.Position = UDim2.fromOffset(8, 0)
+			nameText.BackgroundTransparency = 1
+			nameText.Text = m.Name
+			nameText.TextColor3 = Color3.new(1, 1, 1)
+			nameText.TextSize = 12
+			nameText.Font = Enum.Font.GothamSemibold
+			nameText.TextXAlignment = Enum.TextXAlignment.Left
+			nameText.TextTruncate = Enum.TextTruncate.AtEnd
+			nameText.Parent = row
+
+			local distText = Instance.new("TextLabel")
+			distText.Size = UDim2.new(0, 66, 1, 0)
+			distText.Position = UDim2.new(1, -72, 0, 0)
+			distText.BackgroundTransparency = 1
+			distText.TextColor3 = Color3.fromRGB(0, 255, 150)
+			distText.TextSize = 11
+			distText.Font = Enum.Font.GothamMedium
+			distText.TextXAlignment = Enum.TextXAlignment.Right
+			distText.Parent = row
+
+			local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+			if hrp and m.Part and m.Part.Parent then
+				distText.Text = tostring(math.floor((m.Part.Position - hrp.Position).Magnitude)) .. "m"
+			else
+				distText.Text = "--"
+			end
+
+			row.MouseEnter:Connect(function()
+				TweenService:Create(row, TweenInfo.new(0.12), {BackgroundColor3 = Color3.fromRGB(32, 62, 55)}):Play()
+			end)
+			row.MouseLeave:Connect(function()
+				TweenService:Create(row, TweenInfo.new(0.12), {BackgroundColor3 = Color3.fromRGB(28, 36, 48)}):Play()
+			end)
+			row.MouseButton1Click:Connect(function()
+				FlyToMonster(m)
+			end)
+		end
+	end
+
+	if shown == 0 then
+		local noneLbl = Instance.new("TextLabel")
+		noneLbl.Size = UDim2.new(1, 0, 0, 32)
+		noneLbl.BackgroundTransparency = 1
+		noneLbl.Text = "Không có quái phù hợp"
+		noneLbl.TextColor3 = Color3.fromRGB(150, 165, 165)
+		noneLbl.TextSize = 12
+		noneLbl.Font = Enum.Font.GothamMedium
+		noneLbl.Parent = listFrame
+	end
+end
+
+searchBox.Focused:Connect(function()
+	local total = ScanMonsters()
+	RenderMonsterList(searchBox.Text)
+	listFrame.Visible = true
+	status.Text = "Status: Tìm thấy " .. tostring(total) .. " quái"
+end)
+
+searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+	if not listFrame.Visible then
+		ScanMonsters()
+		listFrame.Visible = true
+	end
+	RenderMonsterList(searchBox.Text)
+end)
+
+scanBtn.MouseButton1Click:Connect(function()
+	local total = ScanMonsters()
+	RenderMonsterList(searchBox.Text)
+	listFrame.Visible = true
+	status.Text = "Status: Đã quét " .. tostring(total) .. " quái"
+end)
+
+stopBtn.MouseButton1Click:Connect(function()
+	StopFly(true)
+	status.Text = "Status: Đã dừng bay"
+end)
+
+-- ==========================================
+-- 9. THU GỌN / MỞ LẠI ĐỘC LẬP & XÓA MENU
+-- ==========================================
+minimize.MouseButton1Click:Connect(function()
+	main.Visible = false
+	toggleCircle.Visible = true
+end)
+
+local clickStart = Vector2.zero
+toggleCircle.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		clickStart = Vector2.new(input.Position.X, input.Position.Y)
+	end
+end)
+
+toggleCircle.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		local moved = (Vector2.new(input.Position.X, input.Position.Y) - clickStart).Magnitude
+		if moved < 6 then
+			toggleCircle.Visible = false
+			main.Visible = true
+		end
+	end
+end)
+
+close.MouseButton1Click:Connect(function()
+	StopFly(true)
+	if rainbowConn then
+		rainbowConn:Disconnect()
+	end
+	gui:Destroy()
+end)
