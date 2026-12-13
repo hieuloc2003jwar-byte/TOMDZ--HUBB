@@ -1,0 +1,612 @@
+-- LocalScript: Menu client + hình tròn cầu vồng + kính lúp tìm quái
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local lp = Players.LocalPlayer
+local pg = lp:WaitForChild("PlayerGui")
+
+local old = pg:FindFirstChild("RainbowMenuGui")
+if old then old:Destroy() end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "RainbowMenuGui"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = pg
+
+local connections = {}
+local function track(c) table.insert(connections, c) return c end
+
+local function corner(obj, r)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, r)
+	c.Parent = obj
+	return c
+end
+
+local function rainbowSeq()
+	return ColorSequence.new({
+		ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 0, 0)),
+		ColorSequenceKeypoint.new(0.17, Color3.fromRGB(255, 165, 0)),
+		ColorSequenceKeypoint.new(0.33, Color3.fromRGB(255, 255, 0)),
+		ColorSequenceKeypoint.new(0.50, Color3.fromRGB(0, 255, 0)),
+		ColorSequenceKeypoint.new(0.67, Color3.fromRGB(0, 170, 255)),
+		ColorSequenceKeypoint.new(0.83, Color3.fromRGB(140, 0, 255)),
+		ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255, 0, 0)),
+	})
+end
+
+-- Hàm kéo thả chung (mỗi đối tượng kéo độc lập)
+local function makeDraggable(handle, target, onTap)
+	local dragging, moved = false, false
+	local dragStart, startPos
+
+	track(handle.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch then
+			dragging, moved = true, false
+			dragStart = input.Position
+			startPos = target.Position
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+					if not moved and onTap then onTap() end
+				end
+			end)
+		end
+	end))
+
+	track(UIS.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+			or input.UserInputType == Enum.UserInputType.Touch) then
+			local d = input.Position - dragStart
+			if d.Magnitude > 6 then moved = true end
+			if moved then
+				local vp = gui.AbsoluteSize
+				local sz = target.AbsoluteSize
+				local x = math.clamp(startPos.X.Offset + d.X, 0, math.max(0, vp.X - sz.X))
+				local y = math.clamp(startPos.Y.Offset + d.Y, 0, math.max(0, vp.Y - sz.Y))
+				target.Position = UDim2.new(0, x, 0, y)
+			end
+		end
+	end))
+end
+
+----------------------------------------------------------------
+-- HÌNH TRÒN CẦU VỒNG (khi thu gọn)
+----------------------------------------------------------------
+local circle = Instance.new("TextButton")
+circle.Name = "RainbowCircle"
+circle.Size = UDim2.new(0, 56, 0, 56)
+circle.Position = UDim2.new(0, 30, 0, 140)
+circle.BackgroundColor3 = Color3.new(1, 1, 1)
+circle.Text = ""
+circle.AutoButtonColor = false
+circle.Visible = false
+circle.Parent = gui
+corner(circle, 28)
+
+local circleGrad = Instance.new("UIGradient")
+circleGrad.Color = rainbowSeq()
+circleGrad.Parent = circle
+
+local circleStroke = Instance.new("UIStroke")
+circleStroke.Color = Color3.new(1, 1, 1)
+circleStroke.Thickness = 2
+circleStroke.Parent = circle
+
+----------------------------------------------------------------
+-- MENU
+----------------------------------------------------------------
+local menu = Instance.new("Frame")
+menu.Name = "Menu"
+menu.Size = UDim2.new(0, 260, 0, 300)
+menu.Position = UDim2.new(0, 120, 0, 100)
+menu.BackgroundColor3 = Color3.fromRGB(25, 25, 32)
+menu.BorderSizePixel = 0
+menu.Parent = gui
+corner(menu, 12)
+
+local menuStroke = Instance.new("UIStroke")
+menuStroke.Thickness = 2
+menuStroke.Color = Color3.new(1, 1, 1)
+menuStroke.Parent = menu
+local menuStrokeGrad = Instance.new("UIGradient")
+menuStrokeGrad.Color = rainbowSeq()
+menuStrokeGrad.Parent = menuStroke
+
+local title = Instance.new("Frame")
+title.Name = "TitleBar"
+title.Size = UDim2.new(1, 0, 0, 38)
+title.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+title.BorderSizePixel = 0
+title.Parent = menu
+corner(title, 12)
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.BackgroundTransparency = 1
+titleLabel.Size = UDim2.new(1, -90, 1, 0)
+titleLabel.Position = UDim2.new(0, 12, 0, 0)
+titleLabel.Font = Enum.Font.GothamBold
+titleLabel.TextSize = 15
+titleLabel.TextColor3 = Color3.new(1, 1, 1)
+titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+titleLabel.Text = "Menu Cầu Vồng"
+titleLabel.Parent = title
+
+local function titleButton(parent, text, posX, color)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(0, 30, 0, 26)
+	b.Position = UDim2.new(1, posX, 0, 6)
+	b.BackgroundColor3 = color
+	b.Text = text
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 16
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.AutoButtonColor = true
+	b.Parent = parent
+	corner(b, 8)
+	return b
+end
+
+local collapseBtn = titleButton(title, "–", -72, Color3.fromRGB(70, 110, 200))
+local closeBtn = titleButton(title, "X", -38, Color3.fromRGB(200, 60, 60))
+
+local list = Instance.new("ScrollingFrame")
+list.Name = "Content"
+list.Size = UDim2.new(1, -16, 1, -50)
+list.Position = UDim2.new(0, 8, 0, 44)
+list.BackgroundTransparency = 1
+list.BorderSizePixel = 0
+list.ScrollBarThickness = 4
+list.CanvasSize = UDim2.new(0, 0, 0, 0)
+list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+list.Parent = menu
+
+local layout = Instance.new("UIListLayout")
+layout.Padding = UDim.new(0, 6)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Parent = list
+
+local function addToggle(name, onChange)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(1, -6, 0, 38)
+	b.BackgroundColor3 = Color3.fromRGB(45, 45, 58)
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.Font = Enum.Font.GothamMedium
+	b.TextSize = 14
+	b.Text = name .. ": TẮT"
+	b.AutoButtonColor = true
+	b.Parent = list
+	corner(b, 8)
+	local on = false
+	b.MouseButton1Click:Connect(function()
+		on = not on
+		b.Text = name .. ": " .. (on and "BẬT" or "TẮT")
+		b.BackgroundColor3 = on and Color3.fromRGB(50, 140, 70) or Color3.fromRGB(45, 45, 58)
+		onChange(on)
+	end)
+end
+
+----------------------------------------------------------------
+-- CHỨC NĂNG MẪU TRONG MENU
+----------------------------------------------------------------
+local function getHum()
+	local ch = lp.Character
+	return ch and ch:FindFirstChildOfClass("Humanoid")
+end
+
+local speedOn, jumpOn, infJump = false, false, false
+
+addToggle("Chạy nhanh", function(v)
+	speedOn = v
+	if not v then local h = getHum() if h then h.WalkSpeed = 16 end end
+end)
+
+addToggle("Nhảy cao", function(v)
+	jumpOn = v
+	if not v then
+		local h = getHum()
+		if h then h.UseJumpPower = true h.JumpPower = 50 end
+	end
+end)
+
+addToggle("Nhảy vô hạn", function(v) infJump = v end)
+
+track(RunService.Heartbeat:Connect(function()
+	local h = getHum()
+	if h then
+		if speedOn then h.WalkSpeed = 50 end
+		if jumpOn then h.UseJumpPower = true h.JumpPower = 100 end
+	end
+end))
+
+track(UIS.JumpRequest:Connect(function()
+	if infJump then
+		local h = getHum()
+		if h then h:ChangeState(Enum.HumanoidStateType.Jumping) end
+	end
+end))
+
+----------------------------------------------------------------
+-- KÍNH LÚP (hiện khi thu gọn menu)
+----------------------------------------------------------------
+local mag = Instance.new("TextButton")
+mag.Name = "Magnifier"
+mag.Size = UDim2.new(0, 50, 0, 50)
+mag.Position = UDim2.new(0, 96, 0, 143)
+mag.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+mag.Text = ""
+mag.AutoButtonColor = false
+mag.Visible = false
+mag.Parent = gui
+corner(mag, 25)
+
+local magStroke = Instance.new("UIStroke")
+magStroke.Thickness = 2
+magStroke.Color = Color3.new(1, 1, 1)
+magStroke.Parent = mag
+local magStrokeGrad = Instance.new("UIGradient")
+magStrokeGrad.Color = rainbowSeq()
+magStrokeGrad.Parent = magStroke
+
+local ring = Instance.new("Frame")
+ring.Size = UDim2.new(0, 20, 0, 20)
+ring.Position = UDim2.new(0, 10, 0, 9)
+ring.BackgroundTransparency = 1
+ring.Parent = mag
+corner(ring, 10)
+local ringStroke = Instance.new("UIStroke")
+ringStroke.Thickness = 3
+ringStroke.Color = Color3.new(1, 1, 1)
+ringStroke.Parent = ring
+
+local handleBar = Instance.new("Frame")
+handleBar.AnchorPoint = Vector2.new(0.5, 0.5)
+handleBar.Size = UDim2.new(0, 4, 0, 14)
+handleBar.Position = UDim2.new(0, 32, 0, 31)
+handleBar.Rotation = -45
+handleBar.BackgroundColor3 = Color3.new(1, 1, 1)
+handleBar.BorderSizePixel = 0
+handleBar.Parent = mag
+corner(handleBar, 2)
+
+----------------------------------------------------------------
+-- BẢNG DANH SÁCH QUÁI + ĐI TỚI / DỪNG
+----------------------------------------------------------------
+local panel = Instance.new("Frame")
+panel.Name = "MonsterPanel"
+panel.Size = UDim2.new(0, 250, 0, 316)
+panel.Position = UDim2.new(0, 150, 0, 170)
+panel.BackgroundColor3 = Color3.fromRGB(25, 25, 32)
+panel.BorderSizePixel = 0
+panel.Visible = false
+panel.Parent = gui
+corner(panel, 12)
+
+local panelStroke = Instance.new("UIStroke")
+panelStroke.Thickness = 2
+panelStroke.Color = Color3.new(1, 1, 1)
+panelStroke.Parent = panel
+local panelStrokeGrad = Instance.new("UIGradient")
+panelStrokeGrad.Color = rainbowSeq()
+panelStrokeGrad.Parent = panelStroke
+
+local pTitle = Instance.new("Frame")
+pTitle.Size = UDim2.new(1, 0, 0, 36)
+pTitle.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+pTitle.BorderSizePixel = 0
+pTitle.Parent = panel
+corner(pTitle, 12)
+
+local pTitleLabel = Instance.new("TextLabel")
+pTitleLabel.BackgroundTransparency = 1
+pTitleLabel.Size = UDim2.new(1, -50, 1, 0)
+pTitleLabel.Position = UDim2.new(0, 12, 0, 0)
+pTitleLabel.Font = Enum.Font.GothamBold
+pTitleLabel.TextSize = 14
+pTitleLabel.TextColor3 = Color3.new(1, 1, 1)
+pTitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+pTitleLabel.Text = "Kính lúp - Quái vật"
+pTitleLabel.Parent = pTitle
+
+local pClose = titleButton(pTitle, "X", -38, Color3.fromRGB(200, 60, 60))
+pClose.Position = UDim2.new(1, -38, 0, 5)
+
+local mList = Instance.new("ScrollingFrame")
+mList.Size = UDim2.new(1, -16, 0, 140)
+mList.Position = UDim2.new(0, 8, 0, 42)
+mList.BackgroundColor3 = Color3.fromRGB(32, 32, 42)
+mList.BorderSizePixel = 0
+mList.ScrollBarThickness = 4
+mList.CanvasSize = UDim2.new(0, 0, 0, 0)
+mList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+mList.Parent = panel
+corner(mList, 8)
+
+local mLayout = Instance.new("UIListLayout")
+mLayout.Padding = UDim.new(0, 4)
+mLayout.SortOrder = Enum.SortOrder.LayoutOrder
+mLayout.Parent = mList
+
+local mPad = Instance.new("UIPadding")
+mPad.PaddingTop = UDim.new(0, 4)
+mPad.PaddingLeft = UDim.new(0, 4)
+mPad.PaddingRight = UDim.new(0, 4)
+mPad.PaddingBottom = UDim.new(0, 4)
+mPad.Parent = mList
+
+local refreshBtn = Instance.new("TextButton")
+refreshBtn.Size = UDim2.new(1, -16, 0, 30)
+refreshBtn.Position = UDim2.new(0, 8, 0, 188)
+refreshBtn.BackgroundColor3 = Color3.fromRGB(70, 110, 200)
+refreshBtn.TextColor3 = Color3.new(1, 1, 1)
+refreshBtn.Font = Enum.Font.GothamMedium
+refreshBtn.TextSize = 13
+refreshBtn.Text = "Làm mới danh sách"
+refreshBtn.Parent = panel
+corner(refreshBtn, 8)
+
+local infoLabel = Instance.new("TextLabel")
+infoLabel.Size = UDim2.new(1, -16, 0, 36)
+infoLabel.Position = UDim2.new(0, 8, 0, 222)
+infoLabel.BackgroundTransparency = 1
+infoLabel.TextColor3 = Color3.fromRGB(220, 220, 230)
+infoLabel.Font = Enum.Font.Gotham
+infoLabel.TextSize = 13
+infoLabel.TextWrapped = true
+infoLabel.TextXAlignment = Enum.TextXAlignment.Left
+infoLabel.TextYAlignment = Enum.TextYAlignment.Top
+infoLabel.Text = "Chọn một con quái trong danh sách."
+infoLabel.Parent = panel
+
+local goBtn = Instance.new("TextButton")
+goBtn.BackgroundColor3 = Color3.fromRGB(50, 140, 70)
+goBtn.TextColor3 = Color3.new(1, 1, 1)
+goBtn.Font = Enum.Font.GothamBold
+goBtn.TextSize = 14
+goBtn.TextWrapped = true
+goBtn.Text = "Đi tới"
+goBtn.Visible = false
+goBtn.Parent = panel
+corner(goBtn, 8)
+
+local stopBtn = Instance.new("TextButton")
+stopBtn.BackgroundColor3 = Color3.fromRGB(200, 60, 60)
+stopBtn.TextColor3 = Color3.new(1, 1, 1)
+stopBtn.Font = Enum.Font.GothamBold
+stopBtn.TextSize = 14
+stopBtn.Text = "Dừng"
+stopBtn.Visible = false
+stopBtn.Parent = panel
+corner(stopBtn, 8)
+
+-- Trạng thái
+local selectedName = nil
+local following = false
+local followToken = 0
+local itemButtons = {}
+
+local function setStatus(t) infoLabel.Text = t end
+
+local function updateButtons()
+	local showGo = selectedName ~= nil
+	local showStop = following
+	goBtn.Visible = showGo
+	stopBtn.Visible = showStop
+	if selectedName then goBtn.Text = "Đi tới " .. selectedName end
+	if showGo and showStop then
+		goBtn.Position = UDim2.new(0, 8, 0, 264)
+		goBtn.Size = UDim2.new(0.5, -12, 0, 40)
+		stopBtn.Position = UDim2.new(0.5, 4, 0, 264)
+		stopBtn.Size = UDim2.new(0.5, -12, 0, 40)
+	else
+		goBtn.Position = UDim2.new(0, 8, 0, 264)
+		goBtn.Size = UDim2.new(1, -16, 0, 40)
+		stopBtn.Position = UDim2.new(0, 8, 0, 264)
+		stopBtn.Size = UDim2.new(1, -16, 0, 40)
+	end
+end
+
+local function paintItems()
+	for n, b in pairs(itemButtons) do
+		b.BackgroundColor3 = (n == selectedName) and Color3.fromRGB(90, 70, 190) or Color3.fromRGB(48, 48, 62)
+	end
+end
+
+local function getRoot(model)
+	return model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart")
+end
+
+local function isMonsterModel(m)
+	return m and m:IsA("Model") and not Players:GetPlayerFromCharacter(m)
+end
+
+local function scanMonsters()
+	local counts = {}
+	for _, d in ipairs(workspace:GetDescendants()) do
+		if d:IsA("Humanoid") and d.Health > 0 and isMonsterModel(d.Parent) then
+			local n = d.Parent.Name
+			counts[n] = (counts[n] or 0) + 1
+		end
+	end
+	return counts
+end
+
+local function findNearest(name, fromPos)
+	local best, bd
+	for _, d in ipairs(workspace:GetDescendants()) do
+		if d:IsA("Humanoid") and d.Health > 0 then
+			local m = d.Parent
+			if m and m.Name == name and isMonsterModel(m) then
+				local r = getRoot(m)
+				if r then
+					local dist = (r.Position - fromPos).Magnitude
+					if not bd or dist < bd then best, bd = m, dist end
+				end
+			end
+		end
+	end
+	return best
+end
+
+local function selectName(n)
+	selectedName = n
+	paintItems()
+	if not following then setStatus("Đã chọn: " .. n) end
+	updateButtons()
+end
+
+local function refreshList()
+	for _, b in pairs(itemButtons) do b:Destroy() end
+	itemButtons = {}
+	local counts = scanMonsters()
+	local names = {}
+	for n in pairs(counts) do table.insert(names, n) end
+	table.sort(names)
+	if #names == 0 and not following then setStatus("Không tìm thấy quái nào.") end
+	for i, n in ipairs(names) do
+		local b = Instance.new("TextButton")
+		b.Size = UDim2.new(1, -6, 0, 30)
+		b.LayoutOrder = i
+		b.BackgroundColor3 = Color3.fromRGB(48, 48, 62)
+		b.TextColor3 = Color3.new(1, 1, 1)
+		b.Font = Enum.Font.GothamMedium
+		b.TextSize = 13
+		b.TextTruncate = Enum.TextTruncate.AtEnd
+		b.Text = n .. "  (x" .. counts[n] .. ")"
+		b.Parent = mList
+		corner(b, 6)
+		b.MouseButton1Click:Connect(function() selectName(n) end)
+		itemButtons[n] = b
+	end
+	paintItems()
+end
+
+local function stopFollow()
+	if not following then return end
+	following = false
+	followToken += 1
+	local h = getHum()
+	local ch = lp.Character
+	local r = ch and ch:FindFirstChild("HumanoidRootPart")
+	if h and r then h:MoveTo(r.Position) end
+	setStatus("Đã dừng.")
+	updateButtons()
+end
+
+local function startFollow(name)
+	followToken += 1
+	local token = followToken
+	following = true
+	updateButtons()
+
+	task.spawn(function()
+		local target, targetHum
+		local lastScan = 0
+		local lastPos, lastCheck = nil, tick()
+
+		while following and token == followToken and gui.Parent do
+			local ch = lp.Character
+			local myHum = ch and ch:FindFirstChildOfClass("Humanoid")
+			local myRoot = ch and ch:FindFirstChild("HumanoidRootPart")
+
+			if myHum and myRoot then
+				local invalid = (not target) or (not target.Parent) or (not targetHum) or targetHum.Health <= 0
+				if invalid or tick() - lastScan > 2 then
+					target = findNearest(name, myRoot.Position)
+					targetHum = target and target:FindFirstChildOfClass("Humanoid")
+					lastScan = tick()
+				end
+
+				local tr = target and getRoot(target)
+				if tr then
+					local dist = (tr.Position - myRoot.Position).Magnitude
+					if dist > 4 then
+						myHum:MoveTo(tr.Position)
+						setStatus("Đang đi tới " .. name .. " (" .. math.floor(dist) .. " studs)")
+					else
+						myHum:MoveTo(myRoot.Position)
+						setStatus("Đã tới gần " .. name)
+					end
+
+					-- Tự nhảy nếu bị kẹt
+					if tick() - lastCheck > 1 then
+						if lastPos and dist > 6 and (myRoot.Position - lastPos).Magnitude < 1 then
+							myHum.Jump = true
+						end
+						lastPos = myRoot.Position
+						lastCheck = tick()
+					end
+				else
+					setStatus("Không thấy " .. name .. " trong game.")
+				end
+			end
+			task.wait(0.2)
+		end
+	end)
+end
+
+goBtn.MouseButton1Click:Connect(function()
+	if selectedName then startFollow(selectedName) end
+end)
+stopBtn.MouseButton1Click:Connect(stopFollow)
+refreshBtn.MouseButton1Click:Connect(refreshList)
+pClose.MouseButton1Click:Connect(function() panel.Visible = false end)
+
+local function togglePanel()
+	panel.Visible = not panel.Visible
+	if panel.Visible then refreshList() end
+end
+
+-- Kính lúp: kéo độc lập, bấm để mở/đóng bảng quái
+makeDraggable(mag, mag, togglePanel)
+-- Bảng quái: kéo bằng thanh tiêu đề
+makeDraggable(pTitle, panel, nil)
+
+updateButtons()
+
+----------------------------------------------------------------
+-- LOGIC THU GỌN / MỞ / XÓA
+----------------------------------------------------------------
+local function openMenu()
+	circle.Visible = false
+	mag.Visible = false
+	menu.Visible = true
+end
+
+local function collapseMenu()
+	menu.Visible = false
+	circle.Visible = true
+	mag.Visible = true
+end
+
+-- Hình tròn: kéo độc lập, bấm (không kéo) thì mở menu
+makeDraggable(circle, circle, openMenu)
+-- Menu: kéo bằng thanh tiêu đề, độc lập với hình tròn
+makeDraggable(title, menu, nil)
+
+collapseBtn.MouseButton1Click:Connect(collapseMenu)
+
+closeBtn.MouseButton1Click:Connect(function()
+	following = false
+	followToken += 1
+	local h = getHum()
+	if h then h.WalkSpeed = 16 h.UseJumpPower = true h.JumpPower = 50 end
+	for _, c in ipairs(connections) do pcall(function() c:Disconnect() end) end
+	gui:Destroy()
+end)
+
+-- Hiệu ứng xoay cầu vồng
+local rot = 0
+track(RunService.RenderStepped:Connect(function(dt)
+	rot = (rot + dt * 120) % 360
+	circleGrad.Rotation = rot
+	menuStrokeGrad.Rotation = rot
+	magStrokeGrad.Rotation = rot
+	panelStrokeGrad.Rotation = rot
+end))
+
+menu.Visible = true
