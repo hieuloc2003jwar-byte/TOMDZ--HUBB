@@ -1,0 +1,806 @@
+-- LocalScript: Menu cảnh báo khi "Đoàn" sắp đánh (người chơi hoặc NPC)
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local lp = Players.LocalPlayer
+local pg = lp:WaitForChild("PlayerGui")
+
+local old = pg:FindFirstChild("DoanWarnGui")
+if old then old:Destroy() end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "DoanWarnGui"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = pg
+
+local connections = {}
+local function track(c) table.insert(connections, c) return c end
+
+local function corner(obj, r)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, r)
+	c.Parent = obj
+	return c
+end
+
+local function rainbowSeq()
+	return ColorSequence.new({
+		ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 0, 0)),
+		ColorSequenceKeypoint.new(0.17, Color3.fromRGB(255, 165, 0)),
+		ColorSequenceKeypoint.new(0.33, Color3.fromRGB(255, 255, 0)),
+		ColorSequenceKeypoint.new(0.50, Color3.fromRGB(0, 255, 0)),
+		ColorSequenceKeypoint.new(0.67, Color3.fromRGB(0, 170, 255)),
+		ColorSequenceKeypoint.new(0.83, Color3.fromRGB(140, 0, 255)),
+		ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255, 0, 0)),
+	})
+end
+
+-- Hàm kéo thả chung (mỗi đối tượng kéo độc lập)
+local function makeDraggable(handle, target, onTap)
+	local dragging, moved = false, false
+	local dragStart, startPos
+
+	track(handle.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch then
+			dragging, moved = true, false
+			dragStart = input.Position
+			startPos = target.Position
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+					if not moved and onTap then onTap() end
+				end
+			end)
+		end
+	end))
+
+	track(UIS.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+			or input.UserInputType == Enum.UserInputType.Touch) then
+			local d = input.Position - dragStart
+			if d.Magnitude > 6 then moved = true end
+			if moved then
+				local vp = gui.AbsoluteSize
+				local sz = target.AbsoluteSize
+				local x = math.clamp(startPos.X.Offset + d.X, 0, math.max(0, vp.X - sz.X))
+				local y = math.clamp(startPos.Y.Offset + d.Y, 0, math.max(0, vp.Y - sz.Y))
+				target.Position = UDim2.new(0, x, 0, y)
+			end
+		end
+	end))
+end
+
+----------------------------------------------------------------
+-- HÌNH TRÒN CẦU VỒNG (khi thu gọn)
+----------------------------------------------------------------
+local circle = Instance.new("TextButton")
+circle.Name = "RainbowCircle"
+circle.Size = UDim2.new(0, 56, 0, 56)
+circle.Position = UDim2.new(0, 30, 0, 140)
+circle.BackgroundColor3 = Color3.new(1, 1, 1)
+circle.Text = ""
+circle.AutoButtonColor = false
+circle.Visible = false
+circle.Parent = gui
+corner(circle, 28)
+
+local circleGrad = Instance.new("UIGradient")
+circleGrad.Color = rainbowSeq()
+circleGrad.Parent = circle
+
+local circleStroke = Instance.new("UIStroke")
+circleStroke.Color = Color3.new(1, 1, 1)
+circleStroke.Thickness = 2
+circleStroke.Parent = circle
+
+----------------------------------------------------------------
+-- MENU
+----------------------------------------------------------------
+local menu = Instance.new("Frame")
+menu.Name = "Menu"
+menu.Size = UDim2.new(0, 260, 0, 258)
+menu.Position = UDim2.new(0, 120, 0, 100)
+menu.BackgroundColor3 = Color3.fromRGB(25, 25, 32)
+menu.BorderSizePixel = 0
+menu.Parent = gui
+corner(menu, 12)
+
+local menuStroke = Instance.new("UIStroke")
+menuStroke.Thickness = 2
+menuStroke.Color = Color3.new(1, 1, 1)
+menuStroke.Parent = menu
+local menuStrokeGrad = Instance.new("UIGradient")
+menuStrokeGrad.Color = rainbowSeq()
+menuStrokeGrad.Parent = menuStroke
+
+local title = Instance.new("Frame")
+title.Name = "TitleBar"
+title.Size = UDim2.new(1, 0, 0, 38)
+title.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+title.BorderSizePixel = 0
+title.Parent = menu
+corner(title, 12)
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.BackgroundTransparency = 1
+titleLabel.Size = UDim2.new(1, -90, 1, 0)
+titleLabel.Position = UDim2.new(0, 12, 0, 0)
+titleLabel.Font = Enum.Font.GothamBold
+titleLabel.TextSize = 15
+titleLabel.TextColor3 = Color3.new(1, 1, 1)
+titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+titleLabel.Text = "Cảnh báo tấn công"
+titleLabel.Parent = title
+
+local function titleButton(text, posX, color)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(0, 30, 0, 26)
+	b.Position = UDim2.new(1, posX, 0, 6)
+	b.BackgroundColor3 = color
+	b.Text = text
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 16
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.AutoButtonColor = true
+	b.Parent = title
+	corner(b, 8)
+	return b
+end
+
+local collapseBtn = titleButton("–", -72, Color3.fromRGB(70, 110, 200))
+local closeBtn = titleButton("X", -38, Color3.fromRGB(200, 60, 60))
+
+local function addBox(y, labelText, default, parent)
+	local lbl = Instance.new("TextLabel")
+	lbl.BackgroundTransparency = 1
+	lbl.Size = UDim2.new(0, 84, 0, 32)
+	lbl.Position = UDim2.new(0, 10, 0, y)
+	lbl.Font = Enum.Font.GothamMedium
+	lbl.TextSize = 13
+	lbl.TextColor3 = Color3.new(1, 1, 1)
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.Text = labelText
+	lbl.Parent = parent or menu
+
+	local box = Instance.new("TextBox")
+	box.Size = UDim2.new(1, -106, 0, 32)
+	box.Position = UDim2.new(0, 96, 0, y)
+	box.BackgroundColor3 = Color3.fromRGB(45, 45, 58)
+	box.TextColor3 = Color3.new(1, 1, 1)
+	box.PlaceholderColor3 = Color3.fromRGB(150, 150, 160)
+	box.Font = Enum.Font.GothamMedium
+	box.TextSize = 14
+	box.ClearTextOnFocus = false
+	box.Text = default
+	box.Parent = parent or menu
+	corner(box, 8)
+	return box
+end
+
+local nameBox = addBox(46, "Mục tiêu:", "Đoàn")
+local rangeBox = addBox(84, "Tầm (studs):", "40")
+
+local enabled = true
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Size = UDim2.new(1, -20, 0, 36)
+toggleBtn.Position = UDim2.new(0, 10, 0, 124)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(50, 140, 70)
+toggleBtn.TextColor3 = Color3.new(1, 1, 1)
+toggleBtn.Font = Enum.Font.GothamBold
+toggleBtn.TextSize = 14
+toggleBtn.Text = "Cảnh báo: BẬT"
+toggleBtn.Parent = menu
+corner(toggleBtn, 8)
+
+toggleBtn.MouseButton1Click:Connect(function()
+	enabled = not enabled
+	toggleBtn.Text = "Cảnh báo: " .. (enabled and "BẬT" or "TẮT")
+	toggleBtn.BackgroundColor3 = enabled and Color3.fromRGB(50, 140, 70) or Color3.fromRGB(45, 45, 58)
+end)
+
+local openMenu2Btn = Instance.new("TextButton")
+openMenu2Btn.Size = UDim2.new(1, -20, 0, 36)
+openMenu2Btn.Position = UDim2.new(0, 10, 0, 164)
+openMenu2Btn.BackgroundColor3 = Color3.fromRGB(90, 70, 190)
+openMenu2Btn.TextColor3 = Color3.new(1, 1, 1)
+openMenu2Btn.Font = Enum.Font.GothamBold
+openMenu2Btn.TextSize = 14
+openMenu2Btn.Text = "Menu 2: Nút tự giữ"
+openMenu2Btn.Parent = menu
+corner(openMenu2Btn, 8)
+
+local statusLabel = Instance.new("TextLabel")
+statusLabel.BackgroundTransparency = 1
+statusLabel.Size = UDim2.new(1, -20, 0, 46)
+statusLabel.Position = UDim2.new(0, 10, 0, 208)
+statusLabel.Font = Enum.Font.Gotham
+statusLabel.TextSize = 13
+statusLabel.TextColor3 = Color3.fromRGB(220, 220, 230)
+statusLabel.TextWrapped = true
+statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+statusLabel.TextYAlignment = Enum.TextYAlignment.Top
+statusLabel.Text = "Đang tìm mục tiêu..."
+statusLabel.Parent = menu
+
+----------------------------------------------------------------
+-- BANNER CẢNH BÁO (kéo được, độc lập với menu)
+----------------------------------------------------------------
+local cam = workspace.CurrentCamera
+local vpX = cam and cam.ViewportSize.X or 800
+
+local banner = Instance.new("TextLabel")
+banner.Name = "WarnBanner"
+banner.Size = UDim2.new(0, 300, 0, 46)
+banner.Position = UDim2.new(0, math.max(10, (vpX - 300) / 2), 0, 24)
+banner.BackgroundColor3 = Color3.fromRGB(210, 40, 40)
+banner.TextColor3 = Color3.new(1, 1, 1)
+banner.Font = Enum.Font.GothamBold
+banner.TextSize = 16
+banner.TextWrapped = true
+banner.Active = true
+banner.Visible = false
+banner.Text = ""
+banner.Parent = gui
+corner(banner, 10)
+
+local bannerStroke = Instance.new("UIStroke")
+bannerStroke.Thickness = 2
+bannerStroke.Color = Color3.new(1, 1, 1)
+bannerStroke.Parent = banner
+
+makeDraggable(banner, banner, nil)
+
+----------------------------------------------------------------
+-- MENU 2: ĐIỀU CHỈNH NÚT TỰ GIỮ
+----------------------------------------------------------------
+local GuiService = game:GetService("GuiService")
+local vpY = cam and cam.ViewportSize.Y or 450
+
+local autoHold = false
+local showMarker = true
+local needFacing = true
+local holding = false
+local testing = false
+local vimFailed = false
+local pressX, pressY = 0, 0
+local pressBtn = nil
+local pressMethod = 1
+local lastUnder = ""
+local TOUCH_ID = 7
+
+local VIM = nil
+pcall(function() VIM = game:GetService("VirtualInputManager") end)
+local fireSig = firesignal -- có sẵn trong nhiều executor, nếu không có thì là nil
+
+local METHODS = { "Chạm", "Chuột", "Tín hiệu nút" }
+local method = 1
+
+-- Điểm bấm: kéo tới đúng nút trong game (vd: nút đỡ đòn)
+local marker = Instance.new("Frame")
+marker.Name = "ClickMarker"
+marker.Size = UDim2.new(0, 46, 0, 46)
+marker.Position = UDim2.new(0, math.max(0, vpX - 150), 0, math.max(0, vpY - 190))
+marker.BackgroundColor3 = Color3.fromRGB(20, 20, 28)
+marker.BackgroundTransparency = 0.5
+marker.Active = true
+marker.Visible = false
+marker.Parent = gui
+corner(marker, 23)
+
+local markerStroke = Instance.new("UIStroke")
+markerStroke.Thickness = 3
+markerStroke.Color = Color3.new(1, 1, 1)
+markerStroke.Parent = marker
+local markerGrad = Instance.new("UIGradient")
+markerGrad.Color = rainbowSeq()
+markerGrad.Parent = markerStroke
+
+local markerDot = Instance.new("Frame")
+markerDot.AnchorPoint = Vector2.new(0.5, 0.5)
+markerDot.Size = UDim2.new(0, 6, 0, 6)
+markerDot.Position = UDim2.new(0.5, 0, 0.5, 0)
+markerDot.BackgroundColor3 = Color3.new(1, 1, 1)
+markerDot.BorderSizePixel = 0
+markerDot.Parent = marker
+corner(markerDot, 3)
+
+makeDraggable(marker, marker, nil)
+
+local menu2 = Instance.new("Frame")
+menu2.Name = "Menu2"
+menu2.Size = UDim2.new(0, 260, 0, 326)
+menu2.Position = UDim2.new(0, math.max(0, math.min(400, vpX - 270)), 0, 8)
+menu2.BackgroundColor3 = Color3.fromRGB(25, 25, 32)
+menu2.BorderSizePixel = 0
+menu2.Visible = false
+menu2.Parent = gui
+corner(menu2, 12)
+
+local menu2Stroke = Instance.new("UIStroke")
+menu2Stroke.Thickness = 2
+menu2Stroke.Color = Color3.new(1, 1, 1)
+menu2Stroke.Parent = menu2
+local menu2StrokeGrad = Instance.new("UIGradient")
+menu2StrokeGrad.Color = rainbowSeq()
+menu2StrokeGrad.Parent = menu2Stroke
+
+local title2 = Instance.new("Frame")
+title2.Size = UDim2.new(1, 0, 0, 36)
+title2.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+title2.BorderSizePixel = 0
+title2.Parent = menu2
+corner(title2, 12)
+
+local title2Label = Instance.new("TextLabel")
+title2Label.BackgroundTransparency = 1
+title2Label.Size = UDim2.new(1, -50, 1, 0)
+title2Label.Position = UDim2.new(0, 12, 0, 0)
+title2Label.Font = Enum.Font.GothamBold
+title2Label.TextSize = 15
+title2Label.TextColor3 = Color3.new(1, 1, 1)
+title2Label.TextXAlignment = Enum.TextXAlignment.Left
+title2Label.Text = "Menu 2 - Nút tự giữ"
+title2Label.Parent = title2
+
+local close2 = Instance.new("TextButton")
+close2.Size = UDim2.new(0, 30, 0, 26)
+close2.Position = UDim2.new(1, -38, 0, 5)
+close2.BackgroundColor3 = Color3.fromRGB(200, 60, 60)
+close2.Text = "X"
+close2.Font = Enum.Font.GothamBold
+close2.TextSize = 16
+close2.TextColor3 = Color3.new(1, 1, 1)
+close2.Parent = title2
+corner(close2, 8)
+
+local function updateMarkerVis()
+	marker.Visible = showMarker and (menu2.Visible or autoHold)
+end
+
+local function makeToggle(y, label, initial, onChange)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(1, -20, 0, 30)
+	b.Position = UDim2.new(0, 10, 0, y)
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 13
+	b.TextWrapped = true
+	b.Parent = menu2
+	corner(b, 8)
+	local state = initial
+	local function paint()
+		b.Text = label .. ": " .. (state and "BẬT" or "TẮT")
+		b.BackgroundColor3 = state and Color3.fromRGB(50, 140, 70) or Color3.fromRGB(45, 45, 58)
+	end
+	paint()
+	b.MouseButton1Click:Connect(function()
+		state = not state
+		paint()
+		onChange(state)
+	end)
+	return b
+end
+
+makeToggle(44, "Tự giữ nút khi bị đánh", autoHold, function(v)
+	autoHold = v
+	vimFailed = false
+	updateMarkerVis()
+end)
+makeToggle(78, "Hiện điểm bấm", showMarker, function(v)
+	showMarker = v
+	updateMarkerVis()
+end)
+makeToggle(112, "Chỉ khi quay mặt về mình", needFacing, function(v)
+	needFacing = v
+end)
+
+local holdBox = addBox(148, "Giữ thêm (s):", "0", menu2)
+local offBox = addBox(184, "Lệch Y (px):", "0", menu2)
+
+local methodBtn = Instance.new("TextButton")
+methodBtn.Size = UDim2.new(1, -20, 0, 30)
+methodBtn.Position = UDim2.new(0, 10, 0, 220)
+methodBtn.BackgroundColor3 = Color3.fromRGB(90, 70, 190)
+methodBtn.TextColor3 = Color3.new(1, 1, 1)
+methodBtn.Font = Enum.Font.GothamBold
+methodBtn.TextSize = 13
+methodBtn.Text = "Cách bấm: " .. METHODS[method]
+methodBtn.Parent = menu2
+corner(methodBtn, 8)
+
+local testBtn = Instance.new("TextButton")
+testBtn.Size = UDim2.new(1, -20, 0, 30)
+testBtn.Position = UDim2.new(0, 10, 0, 254)
+testBtn.BackgroundColor3 = Color3.fromRGB(70, 110, 200)
+testBtn.TextColor3 = Color3.new(1, 1, 1)
+testBtn.Font = Enum.Font.GothamBold
+testBtn.TextSize = 13
+testBtn.Text = "Thử giữ nút 1 giây"
+testBtn.Parent = menu2
+corner(testBtn, 8)
+
+local holdStatus = Instance.new("TextLabel")
+holdStatus.BackgroundTransparency = 1
+holdStatus.Size = UDim2.new(1, -20, 0, 36)
+holdStatus.Position = UDim2.new(0, 10, 0, 288)
+holdStatus.Font = Enum.Font.Gotham
+holdStatus.TextSize = 12
+holdStatus.TextColor3 = Color3.fromRGB(220, 220, 230)
+holdStatus.TextWrapped = true
+holdStatus.TextXAlignment = Enum.TextXAlignment.Left
+holdStatus.TextYAlignment = Enum.TextYAlignment.Top
+holdStatus.Text = "Kéo điểm tròn tới đúng nút trong game, bấm Thử. Không ăn thì đổi Cách bấm."
+holdStatus.Parent = menu2
+
+local function setHoldStatus(t) holdStatus.Text = t end
+
+-- Danh sách GuiObject (của game) nằm dưới một điểm trên màn hình
+local function objectsUnder(x, y)
+	local inset = GuiService:GetGuiInset()
+	local ok, objs = pcall(function()
+		return pg:GetGuiObjectsAtPosition(x - inset.X, y - inset.Y)
+	end)
+	local res = {}
+	if ok and objs then
+		for _, o in ipairs(objs) do
+			if not o:IsDescendantOf(gui) then table.insert(res, o) end
+		end
+	end
+	return res
+end
+
+local function underText(list)
+	local names = {}
+	for i = 1, math.min(3, #list) do table.insert(names, list[i].Name) end
+	if #names == 0 then return "không có gì" end
+	return table.concat(names, ", ")
+end
+
+local function firstButton(list)
+	for _, o in ipairs(list) do
+		if o:IsA("GuiButton") and o.Visible then return o end
+	end
+	return list[1]
+end
+
+local function fakeInput(state, x, y)
+	return {
+		UserInputType = Enum.UserInputType.Touch,
+		UserInputState = state,
+		Position = Vector3.new(x, y, 0),
+		KeyCode = Enum.KeyCode.Unknown,
+		Delta = Vector3.zero,
+	}
+end
+
+local function fireButton(btn, down, x, y)
+	if not fireSig or not btn then return false end
+	local any = false
+	local function fire(sig, ...)
+		if pcall(fireSig, sig, ...) then any = true end
+	end
+	if down then
+		fire(btn.InputBegan, fakeInput(Enum.UserInputState.Begin, x, y), false)
+		if btn:IsA("GuiButton") then fire(btn.MouseButton1Down, x, y) end
+	else
+		fire(btn.InputEnded, fakeInput(Enum.UserInputState.End, x, y), false)
+		if btn:IsA("GuiButton") then fire(btn.MouseButton1Up, x, y) end
+	end
+	return any
+end
+
+local function sendPress(m, down, x, y)
+	if not VIM then return false end
+	if m == 1 then
+		return (pcall(function() VIM:SendTouchEvent(TOUCH_ID, down and 0 or 2, x, y) end))
+	end
+	return (pcall(function() VIM:SendMouseButtonEvent(x, y, 0, down, game, 0) end))
+end
+
+local function pressDown()
+	if holding then return true end
+	if vimFailed then return false end
+	local p, sz = marker.AbsolutePosition, marker.AbsoluteSize
+	local x = p.X + sz.X / 2
+	local y = p.Y + sz.Y / 2 + (tonumber(offBox.Text) or 0)
+	local under = objectsUnder(x, y)
+	lastUnder = underText(under)
+	marker.Active = false -- để lần bấm đi xuyên xuống nút của game
+
+	local ok = false
+	local btn = nil
+	if method == 3 then
+		btn = firstButton(under)
+		if not btn then
+			marker.Active = true
+			setHoldStatus("Không thấy nút nào dưới điểm tròn. Kéo điểm tròn tới đúng nút.")
+			return false
+		end
+		if not fireSig then
+			marker.Active = true
+			vimFailed = true
+			setHoldStatus("Executor không có firesignal. Đổi Cách bấm khác.")
+			return false
+		end
+		ok = fireButton(btn, true, x, y)
+	else
+		ok = sendPress(method, true, x, y)
+	end
+
+	if ok then
+		holding = true
+		pressX, pressY = x, y
+		pressBtn = btn
+		pressMethod = method
+		marker.BackgroundColor3 = Color3.fromRGB(210, 40, 40)
+		marker.BackgroundTransparency = 0.2
+		setHoldStatus("Nút: ĐANG GIỮ (" .. METHODS[method] .. ")\nDưới điểm: " .. lastUnder)
+		return true
+	end
+
+	marker.Active = true
+	vimFailed = true
+	setHoldStatus("Cách bấm \"" .. METHODS[method] .. "\" bị chặn. Thử đổi Cách bấm khác.")
+	return false
+end
+
+local function pressUp()
+	if not holding then return end
+	holding = false
+	if pressMethod == 3 then
+		fireButton(pressBtn, false, pressX, pressY)
+	else
+		sendPress(pressMethod, false, pressX, pressY)
+	end
+	pressBtn = nil
+	marker.Active = true
+	marker.BackgroundColor3 = Color3.fromRGB(20, 20, 28)
+	marker.BackgroundTransparency = 0.5
+	setHoldStatus("Nút: nhả\nDưới điểm: " .. lastUnder)
+end
+
+methodBtn.MouseButton1Click:Connect(function()
+	if holding then return end
+	method = method % #METHODS + 1
+	vimFailed = false
+	methodBtn.Text = "Cách bấm: " .. METHODS[method]
+end)
+
+testBtn.MouseButton1Click:Connect(function()
+	if holding or testing then return end
+	testing = true
+	task.spawn(function()
+		if pressDown() then
+			task.wait(1)
+			pressUp()
+		end
+		testing = false
+	end)
+end)
+
+openMenu2Btn.MouseButton1Click:Connect(function()
+	menu2.Visible = not menu2.Visible
+	updateMarkerVis()
+end)
+close2.MouseButton1Click:Connect(function()
+	menu2.Visible = false
+	updateMarkerVis()
+end)
+
+-- Menu 2 kéo bằng thanh tiêu đề, độc lập với menu 1
+makeDraggable(title2, menu2, nil)
+
+----------------------------------------------------------------
+-- PHÁT HIỆN TẤN CÔNG
+----------------------------------------------------------------
+local function norm(s)
+	s = s:lower()
+	s = s:gsub("Đ", "đ")
+	return s
+end
+
+local ignoreWords = { "idle", "walk", "run", "jump", "fall", "climb", "swim", "sit",
+	"toolnone", "emote", "dance", "wave", "point", "laugh", "cheer", "land" }
+local attackWords = { "attack", "slash", "punch", "swing", "hit", "strike", "m1", "combo",
+	"skill", "kick", "stab", "shoot", "cast", "smash", "slam", "heavy", "bite", "claw",
+	"sword", "atk", "damage" }
+
+local function isAttack(t)
+	local n = (t.Name or ""):lower()
+	local an = (t.Animation and t.Animation.Name or ""):lower()
+	local full = n .. " " .. an
+	for _, w in ipairs(ignoreWords) do
+		if full:find(w, 1, true) then return false end
+	end
+	for _, w in ipairs(attackWords) do
+		if full:find(w, 1, true) then return true end
+	end
+	local pr = t.Priority
+	local isAction = pr == Enum.AnimationPriority.Action
+		or pr == Enum.AnimationPriority.Action2
+		or pr == Enum.AnimationPriority.Action3
+		or pr == Enum.AnimationPriority.Action4
+	return isAction and not t.Looped
+end
+
+local function resolveTarget(query, myRoot)
+	if query == "" then return nil end
+	-- Ưu tiên người chơi
+	for _, pl in ipairs(Players:GetPlayers()) do
+		if pl ~= lp and pl.Character then
+			if norm(pl.Name):find(query, 1, true) or norm(pl.DisplayName):find(query, 1, true) then
+				return pl.Character, pl.DisplayName
+			end
+		end
+	end
+	-- Sau đó tới NPC / quái trong game
+	local best, bd
+	for _, d in ipairs(workspace:GetDescendants()) do
+		if d:IsA("Humanoid") and d.Health > 0 then
+			local m = d.Parent
+			if m and m:IsA("Model") and not Players:GetPlayerFromCharacter(m)
+				and norm(m.Name):find(query, 1, true) then
+				local r = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart")
+				if r then
+					local dist = myRoot and (r.Position - myRoot.Position).Magnitude or 0
+					if not bd or dist < bd then best, bd = m, dist end
+				end
+			end
+		end
+	end
+	if best then return best, best.Name end
+	return nil
+end
+
+local targetChar, targetLabel
+local lastQuery, lastResolve = nil, 0
+local lastAttack, lastAttackName = 0, ""
+local lastPlaying = 0
+local bannerKind = nil
+
+local function setBanner(kind, text)
+	bannerKind = kind
+	if not kind then
+		banner.Visible = false
+		return
+	end
+	banner.Visible = true
+	banner.Text = text
+	if kind == "attack" then
+		banner.BackgroundColor3 = Color3.fromRGB(210, 40, 40)
+		banner.TextColor3 = Color3.new(1, 1, 1)
+	else
+		banner.BackgroundColor3 = Color3.fromRGB(230, 180, 30)
+		banner.TextColor3 = Color3.fromRGB(30, 30, 30)
+	end
+end
+
+local acc = 0
+track(RunService.Heartbeat:Connect(function(dt)
+	acc += dt
+	if acc < 0.016 then return end
+	acc = 0
+
+	local ch = lp.Character
+	local myRoot = ch and ch:FindFirstChild("HumanoidRootPart")
+	local query = norm(nameBox.Text)
+
+	if query ~= lastQuery or tick() - lastResolve > 1
+		or (targetChar and not targetChar:IsDescendantOf(workspace)) then
+		lastQuery = query
+		lastResolve = tick()
+		targetChar, targetLabel = resolveTarget(query, myRoot)
+	end
+
+	local tHum = targetChar and targetChar:FindFirstChildOfClass("Humanoid")
+	local tRoot = targetChar and (targetChar:FindFirstChild("HumanoidRootPart")
+		or targetChar:FindFirstChildWhichIsA("BasePart"))
+
+	if not (tRoot and tHum and tHum.Health > 0 and myRoot) then
+		setBanner(nil)
+		if not testing then pressUp() end
+		statusLabel.Text = (query == "") and "Hãy nhập tên mục tiêu." or ("Không thấy \"" .. nameBox.Text .. "\" trong game.")
+		return
+	end
+
+	local dist = (tRoot.Position - myRoot.Position).Magnitude
+	local range = tonumber(rangeBox.Text) or 40
+
+	-- Quét hoạt ảnh đang chạy của mục tiêu
+	local animator = tHum:FindFirstChildOfClass("Animator")
+	local playing = false
+	if animator then
+		for _, t in ipairs(animator:GetPlayingAnimationTracks()) do
+			if isAttack(t) then
+				local finished = (not t.Looped) and t.Length > 0 and t.TimePosition >= t.Length - 0.03
+				if not finished then playing = true end
+				if t.TimePosition < 0.6 then
+					lastAttack = tick()
+					lastAttackName = t.Name
+				end
+			end
+		end
+	end
+	if playing then lastPlaying = tick() end
+
+	local attacking = (tick() - lastAttack) < 1.2
+	local info = targetLabel .. ": " .. math.floor(dist) .. " studs"
+	if attacking then info = info .. "\nĐANG ĐÁNH (" .. lastAttackName .. ")" end
+	statusLabel.Text = info
+
+	if not enabled or dist > range then
+		setBanner(nil)
+	elseif attacking then
+		setBanner("attack", "CẢNH BÁO: " .. targetLabel .. " SẮP ĐÁNH! (" .. math.floor(dist) .. " studs)")
+	else
+		setBanner("near", targetLabel .. " đang ở gần (" .. math.floor(dist) .. " studs)")
+	end
+
+	-- Tự giữ nút khi sắp bị đánh, nhả khi đòn đánh kết thúc
+	local look = tRoot.CFrame.LookVector
+	local flatLook = Vector3.new(look.X, 0, look.Z)
+	local toMe = Vector3.new(myRoot.Position.X - tRoot.Position.X, 0, myRoot.Position.Z - tRoot.Position.Z)
+	local facing = true
+	if needFacing and flatLook.Magnitude > 0.01 and toMe.Magnitude > 0.01 then
+		facing = flatLook.Unit:Dot(toMe.Unit) > 0.3
+	end
+	local extra = math.clamp(tonumber(holdBox.Text) or 0, 0, 5)
+
+	if not holding then
+		if autoHold and playing and dist <= range and facing then
+			pressDown()
+		end
+	elseif not testing then
+		local stillAttacking = playing or (tick() - lastPlaying) < extra
+		if not (autoHold and stillAttacking and dist <= range + 10) then
+			pressUp()
+		end
+	end
+end))
+
+----------------------------------------------------------------
+-- LOGIC THU GỌN / MỞ / XÓA
+----------------------------------------------------------------
+local function openMenu()
+	circle.Visible = false
+	menu.Visible = true
+end
+
+local function collapseMenu()
+	menu.Visible = false
+	circle.Visible = true
+end
+
+-- Hình tròn: kéo độc lập, bấm (không kéo) thì mở menu
+makeDraggable(circle, circle, openMenu)
+-- Menu: kéo bằng thanh tiêu đề, độc lập với hình tròn
+makeDraggable(title, menu, nil)
+
+collapseBtn.MouseButton1Click:Connect(collapseMenu)
+
+closeBtn.MouseButton1Click:Connect(function()
+	pressUp()
+	for _, c in ipairs(connections) do pcall(function() c:Disconnect() end) end
+	gui:Destroy()
+end)
+
+-- Hiệu ứng xoay cầu vồng + nhấp nháy banner
+local rot = 0
+track(RunService.RenderStepped:Connect(function(dt)
+	rot = (rot + dt * 120) % 360
+	circleGrad.Rotation = rot
+	menuStrokeGrad.Rotation = rot
+	menu2StrokeGrad.Rotation = rot
+	markerGrad.Rotation = rot
+	if bannerKind == "attack" then
+		banner.BackgroundTransparency = 0.05 + 0.3 * (0.5 + 0.5 * math.sin(tick() * 14))
+	else
+		banner.BackgroundTransparency = 0.1
+	end
+end))
+
+menu.Visible = true
